@@ -35,6 +35,7 @@ import {
   type AdminCommandPaletteItem,
   useFixedDocumentTitle,
 } from "@nodocore/shared-components";
+import { HostingNotice } from "@/features/hosting-notice/hosting-notice";
 import { BrandMark } from "@/shared/components/brand-mark";
 import { ProfileDialog } from "@/features/profile/components/profile-dialog";
 import {
@@ -346,6 +347,7 @@ export function AdminLayout() {
       listSearch={listSearch}
       onFilterCurrentList={listSearch ? handleFilterCurrentList : undefined}
     >
+      <HostingNotice />
       <AdminLayoutShell
         plan={plan}
         signOut={signOut}
