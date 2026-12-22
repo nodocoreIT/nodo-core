@@ -1,34 +1,24 @@
 import { useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { AlertTriangle } from "lucide-react";
+import { DUE_DAY, getHostingDebt } from "./hosting-cycle";
 
-/** Días de gracia después del vencimiento antes de dar de baja el servicio. */
-const GRACE_DAYS = 10;
 /** Segundos que hay que esperar antes de poder cerrar el aviso. */
 const LOCK_SECONDS = 15;
 const DISMISS_KEY = "nodo-inmo:hosting-notice-dismissed";
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Fecha de vencimiento del hosting (YYYY-MM-DD), configurable con
- * VITE_HOSTING_DUE_DATE. Sin fecha configurada no se muestra el aviso.
+ * Último mes de hosting pago (YYYY-MM). Al cobrar una cuota, poné acá ese mes
+ * y desplegá: el aviso se apaga y vuelve solo el 22 del mes siguiente.
  */
-const HOSTING_DUE_DATE = import.meta.env.VITE_HOSTING_DUE_DATE as string | undefined;
-
-function getDaysLeft(): number | null {
-  if (!HOSTING_DUE_DATE) return null;
-  const due = new Date(`${HOSTING_DUE_DATE}T00:00:00`);
-  if (Number.isNaN(due.getTime())) return null;
-  const now = new Date();
-  if (now < due) return null; // todavía no venció
-  const deadline = due.getTime() + GRACE_DAYS * DAY_MS;
-  return Math.max(0, Math.ceil((deadline - now.getTime()) / DAY_MS));
-}
+const HOSTING_PAID_UNTIL = "2026-12";
 
 export function HostingNotice() {
-  const daysLeft = getDaysLeft();
+  const debt = getHostingDebt(new Date(), HOSTING_PAID_UNTIL);
+  // La clave incluye el vencimiento para que cada cuota vuelva a mostrar el aviso.
+  const dismissKey = `${DISMISS_KEY}:${debt?.dueDate.getTime()}`;
   const [open, setOpen] = useState(
-    () => daysLeft !== null && sessionStorage.getItem(DISMISS_KEY) !== "1",
+    () => debt !== null && sessionStorage.getItem(dismissKey) !== "1",
   );
   const [secondsLeft, setSecondsLeft] = useState(LOCK_SECONDS);
 
@@ -38,12 +28,13 @@ export function HostingNotice() {
     return () => clearTimeout(t);
   }, [open, secondsLeft]);
 
-  if (daysLeft === null) return null;
+  if (debt === null) return null;
+  const { daysLeft, dueDate } = debt;
 
   const canClose = secondsLeft <= 0;
   const close = () => {
     if (!canClose) return;
-    sessionStorage.setItem(DISMISS_KEY, "1");
+    sessionStorage.setItem(dismissKey, "1");
     setOpen(false);
   };
 
@@ -62,7 +53,7 @@ export function HostingNotice() {
             <span className="text-sm font-bold uppercase tracking-widest">Aviso importante</span>
           </div>
 
-          <div className="space-y-6 px-8 py-8 text-center">
+          <div className="flex flex-col items-center gap-6 px-8 py-8 text-center">
             <DialogPrimitive.Title className="text-3xl font-extrabold leading-tight text-red-600 sm:text-4xl">
               Se venció tu servicio de hosting
             </DialogPrimitive.Title>
@@ -84,6 +75,8 @@ export function HostingNotice() {
               {daysLeft > 0
                 ? `Te quedan ${daysLeft} ${daysLeft === 1 ? "día" : "días"} para renovarlo. `
                 : "El plazo para renovarlo terminó. "}
+              El pago vence el {DUE_DAY} de cada mes y está impago el del{" "}
+              {dueDate.toLocaleDateString("es-AR")}.{" "}
               <strong>Si no se renueva, el servicio se da de baja</strong> y vas a perder el acceso
               al sistema.
             </DialogPrimitive.Description>
